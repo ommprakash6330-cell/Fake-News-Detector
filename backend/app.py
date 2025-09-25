@@ -3,18 +3,34 @@ from flask_cors import CORS
 from transformers import pipeline
 import requests
 from bs4 import BeautifulSoup
+import logging
 
 app = Flask(__name__)
 CORS(app)
 
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+
 # Load the model
 MODEL = "jy46604790/Fake-News-Bert-Detect"
-clf = pipeline("text-classification", model=MODEL, tokenizer=MODEL)
+clf = None
+try:
+    clf = pipeline("text-classification", model=MODEL, tokenizer=MODEL)
+    logging.info("Model loaded successfully.")
+except Exception as e:
+    logging.error(f"Error loading model: {e}")
+
+@app.route('/')
+def index():
+    return jsonify({'message': 'Backend server is running.'})
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
+    if clf is None:
+        return jsonify({'error': 'Model not loaded. Please check backend logs.'}), 500
     data = request.get_json()
     text = data.get('text', '')
+    logging.info(f"Received text for analysis: {text}")
 
     if not text:
         return jsonify({'error': 'No text provided'}), 400
@@ -23,6 +39,7 @@ def analyze():
     truncated_text = " ".join(text.split()[:500])
 
     result = clf(truncated_text)
+    logging.info(f"Model result: {result}")
     
     label = result[0]['label']
     score = result[0]['score']
